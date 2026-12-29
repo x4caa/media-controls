@@ -79,6 +79,7 @@ the media over a network connection. None of these routes has been tried yet.
 
 - Works from the RayNeo app alone: it is HTTPS on port 443, which RayNeo allows for hosts listed in `networkHosts`.
 - Has track, artist, album, art, position, length, play, pause, next, previous and volume.
+- The login lasts 6 months, then you log in again.
 - Only sees Spotify. The owner of the API key needs Spotify Premium, and control needs Premium too.
 - It has to ask repeatedly, and Spotify does not publish its limits, so changes made elsewhere show up late.
 - Open question: the address RayNeo's `externalLinks` login returns to is not documented, and Spotify needs it registered.

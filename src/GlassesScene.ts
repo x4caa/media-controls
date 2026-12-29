@@ -36,7 +36,9 @@ export class GlassesScene extends UIScene {
   }
 
   protected override onInputEvent(event: InputEvent): void {
-    if (!(event instanceof KeyEvent) || event.repeat) return
+    if (!(event instanceof KeyEvent)) return
+    console.log(`dial: key ${event.code} ${event.key ?? ''}${event.repeat ? ' repeat' : ''}`)
+    if (event.repeat) return
     const move = readDial(event.code, event.key)
     if (move) dial(move)
     else unknownKey(event.code, event.key)

@@ -220,7 +220,6 @@ export function dial(move: DialMove): void {
 
 /** Shown so that the number can be read off the glasses and added to dial.ts. */
 export function unknownKey(code: number, key = ''): void {
-  console.log(`dial: unknown key ${code} ${key}`)
   if (ready()) say(`Unknown dial key ${code} ${key}`.trim())
 }
 

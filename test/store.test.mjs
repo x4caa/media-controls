@@ -40,7 +40,7 @@ const run = (name, body) => test(name, async () => {
 
 run('shows the track and counts on between requests', async () => {
   const {store, pass, reads} = await begin()
-  assert.deepEqual([store.title.get(), store.detail.get(), store.icon.get().playing], ['Song', 'Band', true])
+  assert.deepEqual([store.title.get(), store.detail.get()], ['Song', 'Band'])
   await pass(3000)
   assert.match(store.time.get(), /^1:0[23] \/ 3:20$/)
   assert.ok(store.done.get() > 0.31 && store.done.get() < 0.32)
@@ -60,38 +60,53 @@ run('asks for the next track as soon as one ends, without a burst', async () => 
   assert.ok(reads() <= 4, String(reads()))
 })
 
-run('play and pause show at once and an older answer does not undo them', async () => {
-  const {store, spotify, press, pass, sent} = await begin()
-  press('toggle')
-  assert.equal(store.icon.get().playing, false)
+run('pressing plays and pauses at once, and an older answer does not undo it', async () => {
+  const {store, spotify, dial, pass, sent} = await begin()
+  dial('press')
+  assert.match(store.time.get(), /^Paused/)
   await pass(300)
   assert.deepEqual(sent(), ['PUT /pause'])
   spotify.player = track({is_playing: false})
   await pass(3000)
-  assert.equal(store.icon.get().playing, false)
-  press('toggle')
-  press('toggle')
+  assert.match(store.time.get(), /^Paused/)
+  dial('press')
+  dial('press')
   await pass(300)
   assert.deepEqual(sent(), ['PUT /pause', 'PUT /play', 'PUT /pause'], 'two quick presses are both sent, in order')
 })
 
-run('skips, and refuses a skip that Spotify has turned off', async () => {
-  const {store, spotify, press, pass, sent} = await begin(track({actions: {disallows: {skipping_prev: true}}}))
-  assert.deepEqual([store.previousShade.get(), store.nextShade.get()], [0.2, 1])
-  press('previous')
-  assert.equal(store.detail.get(), 'Spotify did not allow that')
-  spotify.player = track({item: {name: 'Second', duration_ms: 9000, artists: []}})
-  press('next')
-  await pass(1200)
+run('turning skips one track per flick, either way', async () => {
+  const {store, spotify, dial, pass, sent} = await begin()
+  for (let click = 0; click < 4; click++) {
+    dial('next')
+    await pass(100)
+  }
+  assert.equal(store.detail.get(), 'Next track...')
   assert.deepEqual(sent(), ['POST /next'])
-  assert.equal(store.title.get(), 'Second')
+  spotify.player = track({item: {name: 'Second', duration_ms: 90_000, artists: [{name: 'Duo'}]}})
+  await pass(1000)
+  assert.deepEqual([store.title.get(), store.detail.get()], ['Second', 'Duo'])
+  dial('next')
+  dial('previous')
+  await pass(500)
+  dial('previous')
+  await pass(300)
+  assert.deepEqual(sent(), ['POST /next', 'POST /next', 'POST /previous', 'POST /previous'])
+})
+
+run('refuses a skip that Spotify has turned off', async () => {
+  const {store, dial, pass, sent} = await begin(track({actions: {disallows: {skipping_prev: true}}}))
+  dial('previous')
+  await pass(100)
+  assert.equal(store.detail.get(), 'Spotify did not allow that')
+  assert.deepEqual(sent(), [])
 })
 
 run('says what to do when nothing is open', async () => {
-  const {store, spotify, press, pass} = await begin(null)
+  const {store, spotify, dial, pass} = await begin(null)
   assert.deepEqual([store.title.get(), store.time.get()], ['Nothing playing', ' '])
   spotify.command = 404
-  press('toggle')
+  dial('press')
   await pass(300)
   assert.equal(store.detail.get(), 'Open Spotify on your phone first')
   await pass(5000)
@@ -99,7 +114,7 @@ run('says what to do when nothing is open', async () => {
 })
 
 run('waits as long as Spotify asks, and stops at the limit until a press', async () => {
-  const {store, spotify, press, pass, reads} = await begin()
+  const {store, spotify, dial, pass, reads} = await begin()
   spotify.status = 429
   spotify.headers = {'retry-after': '20'}
   await pass(5200)
@@ -113,7 +128,7 @@ run('waits as long as Spotify asks, and stops at the limit until a press', async
   assert.equal(reads(), 3)
   spotify.status = 200
   spotify.player = track()
-  press('toggle')
+  dial('press')
   await pass(300)
   assert.deepEqual([reads(), store.detail.get()], [4, 'Band'])
 })
@@ -149,4 +164,9 @@ run('leads through the setup', async () => {
 test('writes times', async () => {
   const {clock} = await load('store')
   assert.deepEqual([0, 61_000, 3_725_000].map(clock), ['0:00', '1:01', '1:02:05'])
+})
+
+test('reads the dial', async () => {
+  const {readDial} = await load('dial')
+  assert.deepEqual([readDial(21), readDial(22), readDial(66), readDial(0, 'ArrowLeft'), readDial(999)], ['previous', 'next', 'press', 'previous', null])
 })

@@ -1,8 +1,6 @@
-import {Column, Custom, KeyEvent, Row, Space, Stack, Text, UIScene, state, type InputEvent, type Size, type UI} from 'rapp'
-import {GREEN, drawIcon} from './draw'
-import {press, store} from './store'
-
-const BUTTON = {width: 88, height: 48}
+import {Column, KeyEvent, Space, Stack, Text, UIScene, state, type InputEvent, type Size, type UI} from 'rapp'
+import {readDial} from './dial'
+import {GREEN, dial, store, unknownKey} from './store'
 
 /** Laid out for the 540 x 220 display, keeping 16 px clear at the sides and 8 px at the top and bottom. */
 export class GlassesScene extends UIScene {
@@ -31,32 +29,24 @@ export class GlassesScene extends UIScene {
     if (bar !== this.bar.get()) this.bar.set(bar)
   }
 
-  /** The glasses move between the buttons and press them. Only what they do not use themselves arrives here. */
   protected override onInputEvent(event: InputEvent): void {
-    if (event instanceof KeyEvent) console.log(`dial: key ${event.code} ${event.key ?? ''}${event.repeat ? ' repeat' : ''}`)
+    if (!(event instanceof KeyEvent) || event.repeat) return
+    const move = readDial(event.code, event.key)
+    if (move) dial(move)
+    else unknownKey(event.code, event.key)
   }
 
   protected override buildContent(): UI {
     return Column({}, [
       Text({str: store.title, maxLines: 2, gravity: 'bottomStart'}).style({width: this.inner, height: 72, fontSize: 28, textColor: GREEN}),
-      Text({str: store.detail, maxLines: 1}).style({width: this.inner, height: 30, fontSize: 24, textColor: GREEN}),
+      Text({str: store.detail, maxLines: 2}).style({width: this.inner, height: 64, fontSize: 24, textColor: GREEN}),
       Space(8),
+      Text({str: store.time, maxLines: 1}).style({width: this.inner, height: 32, fontSize: 20, textColor: GREEN, opacity: 0.4}),
+      Space(12),
       Stack({gravity: 'centerStart'}, [
         Stack({}).style({width: this.inner, height: 2, background: GREEN, opacity: 0.4}),
         Stack({}).style({width: this.bar, height: 6, background: GREEN}),
       ]).style({width: this.inner, height: 6}),
-      Space(8),
-      Text({str: store.time, maxLines: 1}).style({width: this.inner, height: 28, fontSize: 20, textColor: GREEN, opacity: 0.4}),
-      Row({justify: 'center'}, [
-        Custom({draw: ({canvas, rect}) => { if (rect) drawIcon(canvas, rect, 'previous') }})
-          .style({...BUTTON, focusable: true, opacity: store.previousShade}).onClick(() => press('previous')),
-        Space(24),
-        Custom({bind: store.icon, draw: ({canvas, rect, context}) => { if (rect) drawIcon(canvas, rect, context.playing ? 'pause' : 'play') }})
-          .style({...BUTTON, focusable: true}).onClick(() => press('toggle')),
-        Space(24),
-        Custom({draw: ({canvas, rect}) => { if (rect) drawIcon(canvas, rect, 'next') }})
-          .style({...BUTTON, focusable: true, opacity: store.nextShade}).onClick(() => press('next')),
-      ]).style({width: this.inner, height: 48}),
     ])
       .style({width: this.width, height: this.height, padding: {left: 16, right: 16, top: 8, bottom: 8}, background: 0x000000})
       .onDispose(() => this.stop())

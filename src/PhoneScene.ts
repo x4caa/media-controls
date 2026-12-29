@@ -1,6 +1,5 @@
 import {Button, Column, Space, Text, UIScene, state, type Size, type UI} from 'rapp'
-import {GREEN} from './draw'
-import {copyRedirect, login, paste, store} from './store'
+import {GREEN, copyRedirect, login, paste, store} from './store'
 
 export class PhoneScene extends UIScene {
   private readonly width = state(360)

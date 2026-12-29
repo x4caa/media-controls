@@ -1,4 +1,5 @@
-import {State, appContext, clipboard, state} from 'rapp'
+import {appContext, clipboard, state} from 'rapp'
+import type {DialMove} from './dial'
 import {REDIRECT, Spotify, SpotifyError, type Command, type Playing, type Problem} from './spotify'
 
 const POLL_MS = 5000
@@ -7,9 +8,9 @@ const IDLE_MS = 10_000
 const AFTER_COMMAND_MS = [800, 2500]
 const AFTER_TRACK_MS = 700
 const NOTICE_MS = 4000
-
-@State
-export class Icon { playing = false }
+/** One flick of the dial clicks several times. Clicks this close together, in one direction, skip one track. */
+const FLICK_MS = 400
+export const GREEN = 0x44ff66
 
 const spotify = new Spotify()
 
@@ -19,9 +20,6 @@ export const store = {
   time: state(' '),
   /** How much of the track has played, 0 to 1. */
   done: state(0),
-  icon: state(new Icon()),
-  previousShade: state(1),
-  nextShade: state(1),
   phoneStatus: state('Starting...'),
   phoneHelp: state(' '),
 }
@@ -40,6 +38,8 @@ let now: Playing | null = null
 let readAt = 0
 let trouble: Problem | null = null
 let notice = ''
+/** The notice says that a skip is under way, so it goes once the new track shows. */
+let skipping = false
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
 let pollTimer: ReturnType<typeof setTimeout> | undefined
 let pollAt = 0
@@ -86,12 +86,9 @@ function show(): void {
     put(store.title, problem || 'Nothing playing')
     put(store.detail, notice || (problem ? ' ' : 'Start something on Spotify'))
   }
-  put(store.time, now ? now.duration ? `${clock(at)} / ${clock(now.duration)}` : clock(at) : ' ')
+  const time = now?.duration ? `${clock(at)} / ${clock(now.duration)}` : clock(at)
+  put(store.time, now ? now.playing ? time : `Paused  ${time}` : ' ')
   put(store.done, now?.duration ? at / now.duration : 0)
-  put(store.previousShade, now && !now.canPrevious ? 0.2 : 1)
-  put(store.nextShade, now && !now.canNext ? 0.2 : 1)
-  const playing = now?.playing ?? false
-  if (store.icon.get().playing !== playing) store.icon.update(icon => { icon.playing = playing })
 
   if (!spotify.clientId || trouble === 'setup') {
     put(store.phoneStatus, trouble === 'setup' ? PROBLEMS.setup : 'Step 1 of 2: connect to Spotify')
@@ -103,15 +100,21 @@ function show(): void {
       + 'Copy the whole address of that page, come back and tap Paste.')
   } else {
     put(store.phoneStatus, problem || (now ? `${now.playing ? 'Playing' : 'Paused'}: ${now.title}` : 'Connected. Nothing playing.'))
-    put(store.phoneHelp, 'On the glasses, turn the dial to choose previous, play or next, and press it.')
+    put(store.phoneHelp, 'Turn the dial on your glasses for the previous or next track. Press it to play or pause.')
   }
 }
 
-function say(text: string): void {
-  notice = text
+function hush(): void {
   clearTimeout(noticeTimer)
+  notice = ''
+  skipping = false
+}
+
+function say(text: string): void {
+  hush()
+  notice = text
   noticeTimer = setTimeout(() => {
-    notice = ''
+    hush()
     show()
   }, NOTICE_MS)
   show()
@@ -145,6 +148,7 @@ async function poll(): Promise<void> {
     const next = await spotify.player()
     // An answer from before a command would undo what the command already shows.
     if (before === commands && !waiting) {
+      if (skipping && next?.title !== now?.title) hush()
       now = next
       readAt = Date.now()
       trouble = null
@@ -167,10 +171,17 @@ function tick(): void {
   }
 }
 
-export type Button = 'previous' | 'toggle' | 'next'
+let lastTurn: DialMove = 'press'
+let lastTurnAt = 0
 
 /** Shows play or pause at once. Commands go out one after another, because Spotify does not keep their order. */
-export function press(button: Button): void {
+export function dial(move: DialMove): void {
+  if (move !== 'press') {
+    const same = move === lastTurn && Date.now() - lastTurnAt < FLICK_MS
+    lastTurn = move
+    lastTurnAt = Date.now()
+    if (same) return
+  }
   if (!ready()) return
   if (trouble === 'quota') {
     trouble = null
@@ -178,9 +189,12 @@ export function press(button: Button): void {
     return plan(0)
   }
   if (Date.now() < waitUntil) return say(PROBLEMS.wait)
-  if (now && (button === 'next' && !now.canNext || button === 'previous' && !now.canPrevious)) return say(PROBLEMS.refused)
-  const command: Command = button === 'toggle' ? now?.playing ? 'pause' : 'play' : button
-  if (button === 'toggle' && now) {
+  if (now && (move === 'next' && !now.canNext || move === 'previous' && !now.canPrevious)) return say(PROBLEMS.refused)
+  const command: Command = move === 'press' ? now?.playing ? 'pause' : 'play' : move
+  if (move !== 'press') {
+    say(move === 'next' ? 'Next track...' : 'Previous track...')
+    skipping = true
+  } else if (now) {
     now = {...now, progress: position(), playing: !now.playing}
     readAt = Date.now()
   }
@@ -197,6 +211,12 @@ export function press(button: Button): void {
     waiting--
     AFTER_COMMAND_MS.forEach(ms => setTimeout(() => plan(0), ms))
   })
+}
+
+/** Shown so that the number can be read off the glasses and added to dial.ts. */
+export function unknownKey(code: number, key = ''): void {
+  console.log(`dial: unknown key ${code} ${key}`)
+  if (ready()) say(`Unknown dial key ${code} ${key}`.trim())
 }
 
 export async function login(): Promise<string> {

@@ -1,0 +1,10 @@
+{
+  "package": "com.jax.mediacontrols",
+  "version": "0.1.0+1",
+  "name": "@string/app_name",
+  "lang": "system",
+  "icon": "res/app_icon.svg",
+  "permissions": ["clipboard"],
+  "networkHosts": ["accounts.spotify.com", "api.spotify.com"],
+  "scenes": {"glasses": "always", "phone": "flexible"}
+}

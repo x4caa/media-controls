@@ -1,0 +1,36 @@
+// Stands in for the RayNeo runtime so app code can run in Node. It cannot show what the real runtime permits.
+import nodeCrypto from 'node:crypto'
+import nodeUrl from 'node:url'
+export {Buffer} from 'node:buffer'
+export const crypto = nodeCrypto
+export const url = nodeUrl
+export const AbortSignal = globalThis.AbortSignal
+export const control = {answer: () => { throw new Error('offline') }, calls: [], noBrowser: false, opened: '', clip: '', visible: true, seen: () => {}}
+export const fetch = async (address, init) => {
+  control.calls.push(`${init.method} ${address.replace(/^https:\/\/[^/]+/, '')}`)
+  return control.answer(address, init)
+}
+export const saved = new Map()
+export const storage = {
+  get: async key => saved.has(key) ? JSON.parse(saved.get(key)) : null,
+  set: async (key, value) => void saved.set(key, JSON.stringify(value)), remove: async key => void saved.delete(key),
+}
+export const clipboard = {read: async () => control.clip, write: async text => { control.clip = text }}
+export const externalLinks = {begin: async ({launchUrl}) => {
+  if (control.noBrowser) throw new Error('UNSUPPORTED')
+  control.opened = `${launchUrl}&state=fromhost`
+  return {launchUrl: control.opened, result: Promise.reject(new Error('expired')), cancel: async () => {}}
+}}
+export const appContext = {
+  isSceneVisible: () => control.visible,
+  onSceneVisibilityChanged: listener => { control.seen = listener; return () => {} },
+}
+export const State = type => type
+export const state = value => {
+  const listeners = new Set()
+  return {
+    get: () => value, set: next => { value = next; listeners.forEach(listener => listener(next)) },
+    update: change => { change(value); listeners.forEach(listener => listener(value)) },
+    subscribe: listener => { listeners.add(listener); return () => listeners.delete(listener) },
+  }
+}

@@ -69,3 +69,40 @@ So the app has three inputs: left, right and press. Ways to use them:
 2. The dial's real key codes, including press.
 3. Whether the dial still reaches the app while the phone is locked.
 4. How album art looks in green.
+
+# Without a separate helper app
+
+Checked on 2026-12-29. The SDK has no Bluetooth, intent, notification or media session API, so a RayNeo app can only reach
+the media over a network connection. None of these routes has been tried yet.
+
+## 1. Spotify's web API
+
+- Works from the RayNeo app alone: it is HTTPS on port 443, which RayNeo allows for hosts listed in `networkHosts`.
+- Has track, artist, album, art, position, length, play, pause, next, previous and volume.
+- Only sees Spotify. The owner of the API key needs Spotify Premium, and control needs Premium too.
+- It has to ask repeatedly, and Spotify does not publish its limits, so changes made elsewhere show up late.
+- Open question: the address RayNeo's `externalLinks` login returns to is not documented, and Spotify needs it registered.
+  Fallback: log in once on a computer and paste the result into the phone page.
+
+## 2. Put it in Nav Helper, which is already installed
+
+- Not helper-free, but nothing new to install. Nav Helper already has notification access, which media sessions need.
+- Works with every player and has everything listed in the tables above.
+
+## 3. Android's debugging service (ADB)
+
+- The RayNeo app would connect to the phone's own debugging port on 127.0.0.1 and run commands as Android's `shell` user.
+- Checked on an Android 14 emulator: `shell` holds `MEDIA_CONTENT_CONTROL`, and `cmd media_session` has play, pause, next,
+  previous and volume. `dumpsys media_session` lists sessions. Expected but not checked: it shows title, artist, album,
+  state and position, but not length or art. Those would need a small program copied over and run through ADB.
+- Setup: run `adb tcpip 5555` from a computer. A phone restart turns it off again.
+- Wireless debugging cannot replace that: it needs a client certificate, which RayNeo's `tls` does not support.
+- Not known: whether RayNeo allows an unencrypted connection to 127.0.0.1. Better Navigation only uses encrypted ones.
+  Test: connect to a closed port. "Connection refused" means it is allowed, a permission or policy error means it is not.
+- Risk: the RayNeo app would hold a key with wide control of the phone, and the port is reachable from the Wi-Fi
+  network. New devices still need approval on the phone's screen.
+
+## Ruled out
+
+- `audioPlayback`, app functions, `externalLinks` and widgets: none of them can see or control other apps' media.
+- Newer SDK: 1.0.0 is the latest on npm.

@@ -35,5 +35,6 @@ steps use a login link to paste into the browser, and have boxes to copy from an
 
 ## Not tested yet
 
-Nothing has run on the phone, the glasses or with a real Spotify login. See [docs/research.md](docs/research.md) for what
+The Spotify login and the song screen have run on a real phone and iO glasses. The dial has not been confirmed: its key
+codes in `src/dial.ts` are guesses, and every key it sends is logged. See [docs/research.md](docs/research.md) for what
 was looked into and why it works this way.

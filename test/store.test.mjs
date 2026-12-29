@@ -15,8 +15,9 @@ async function begin(first = track(), loggedIn = true) {
     await storage.set('client', 'a'.repeat(32))
     await storage.set('refresh', 'r')
   }
-  const spotify = {player: first, status: 200, command: 204, headers: {}}
-  control.answer = (address, {method}) => {
+  const spotify = {player: first, status: 200, command: 204, headers: {}, cover: () => new Response('jpeg')}
+  control.answer = (address, {method} = {}) => {
+    if (address.startsWith('https://i.scdn.co/')) return spotify.cover(address)
     if (address.includes('/api/token')) return json(200, {access_token: 't', expires_in: 3600})
     if (method === 'GET') return json(spotify.player ? spotify.status : 204, spotify.player, spotify.headers)
     return json(spotify.command, {})
@@ -189,4 +190,43 @@ test('writes times', async () => {
 test('reads the dial', async () => {
   const {readDial} = await load('dial')
   assert.deepEqual([readDial(21), readDial(22), readDial(66), readDial(0, 'ArrowLeft'), readDial(999)], ['previous', 'next', 'press', 'previous', null])
+})
+
+const withCover = (name, path = name) => track({item: {
+  name, duration_ms: 200_000, artists: [],
+  album: {images: [640, 300, 64].map(width => ({width, url: `https://i.scdn.co/image/${path}-${width}`}))},
+}})
+
+run('shows the cover, keeps the old one until the next is ready, and frees it', async () => {
+  const app = await begin(withCover('One'))
+  const {covers, images} = {covers: app.covers, images: app.shim.images}
+  const asked = () => app.control.calls.filter(call => call.startsWith('COVER'))
+  assert.deepEqual(asked(), ['COVER /image/One-300'], 'the smallest that is large enough')
+  assert.equal(images.ops.resize.width, 176)
+  const first = covers.get()[0].id
+  let finish
+  app.spotify.cover = () => new Promise(resolve => { finish = resolve })
+  app.spotify.player = withCover('Two')
+  await app.pass(5200)
+  assert.deepEqual([app.store.title.get(), covers.get()[0].id], ['Two', first])
+  app.spotify.player = withCover('Three')
+  await app.pass(5200)
+  app.spotify.cover = () => new Response('jpeg')
+  finish(new Response('jpeg'))
+  await app.pass(300)
+  assert.deepEqual(asked().slice(1), ['COVER /image/Two-300', 'COVER /image/Three-300'])
+  assert.notEqual(covers.get()[0].id, first)
+  assert.deepEqual([...images.live], [covers.get()[0].id], 'only the shown cover is kept')
+  app.spotify.player = null
+  await app.pass(5200)
+  assert.deepEqual([covers.get(), images.live.size], [[], 0])
+})
+
+run('does without a cover that does not load, after a few tries', async () => {
+  const app = await begin(withCover('One'))
+  app.spotify.cover = () => new Response('', {status: 500})
+  app.spotify.player = withCover('Two')
+  await app.pass(40_000)
+  assert.deepEqual(app.covers.get(), [])
+  assert.equal(app.control.calls.filter(call => call.includes('Two')).length, 3)
 })

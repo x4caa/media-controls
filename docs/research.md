@@ -1,7 +1,7 @@
 # What we can show and control
 
-Decided on 2026-12-29: Spotify only, through its web API (route 1 under "Without a separate helper app"), and way 1 of
-using the dial. The Android helper parts below are kept for reference.
+Decided on 2026-12-29: Spotify only, through its web API (route 1 under "Without a separate helper app"), and turning
+the dial to skip with a press for play or pause. The Android helper parts below are kept for reference.
 
 Checked on 2026-12-29 against `@rayneo/rapp-pack` 1.0.0 (its bundled docs and types) and the Android 14 (API 34)
 sources. Nothing here has been run on a phone or glasses yet unless it says so.
@@ -69,7 +69,7 @@ So the app has three inputs: left, right and press. Ways to use them:
 ## Still to test on the devices
 
 1. Logging in by pasting the address, on the phone.
-2. Moving between the buttons with the dial and pressing them.
+2. Turning and pressing the dial, and how the cover looks in green.
 3. Whether the app keeps updating, and the dial still works, while the phone is locked.
 
 # Without a separate helper app

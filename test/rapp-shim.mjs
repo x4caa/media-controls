@@ -7,7 +7,7 @@ export const url = nodeUrl
 export const AbortSignal = globalThis.AbortSignal
 export const control = {answer: () => { throw new Error('offline') }, calls: [], noBrowser: false, opened: '', clip: '', visible: true, seen: () => {}}
 export const fetch = async (address, init) => {
-  control.calls.push(`${init.method} ${address.replace(/^https:\/\/[^/]+/, '')}`)
+  control.calls.push(`${init?.method ?? 'COVER'} ${address.replace(/^https:\/\/[^/]+/, '')}`)
   return control.answer(address, init)
 }
 export const saved = new Map()
@@ -20,6 +20,17 @@ export const externalLinks = {begin: async ({launchUrl}) => {
   if (control.noBrowser) throw new Error('UNSUPPORTED')
   control.opened = `${launchUrl}&state=fromhost`
   return {launchUrl: control.opened, result: Promise.reject(new Error('expired')), cancel: async () => {}}
+}}
+export const images = {live: new Set(), made: 0, ops: null}
+const image = value => {
+  const id = `memory:${++images.made}`
+  images.live.add(id)
+  return {result: Promise.resolve(id), dispose: () => images.live.delete(id), value}
+}
+export const imageLoader = {registerImage: image, render: ({image: from, ops}) => {
+  if (!images.live.has(from)) throw new Error('released too early')
+  images.ops = ops
+  return image()
 }}
 export const appContext = {
   isSceneVisible: () => control.visible,

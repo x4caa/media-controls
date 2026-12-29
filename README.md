@@ -2,7 +2,8 @@
 
 Shows what Spotify is playing on RayNeo iO glasses, and controls it with the dial. No other app is needed.
 
-- Turn the dial to choose previous, play or pause, or next. Press it to do that.
+- Turn the dial for the previous or next track. One flick skips one track. Press it to play or pause.
+- Shows the cover, title, artist, progress and time.
 - Needs Spotify Premium. Works with music and podcasts on any device that your Spotify account is playing on.
 
 ## Install
@@ -12,24 +13,19 @@ Shows what Spotify is playing on RayNeo iO glasses, and controls it with the dia
 
 Or `npm run dev -- --port 17892` to push live updates (the other two apps use 17890 and 17891).
 
-## Connect to Spotify, once
+## Connect to Spotify
 
-1. In Media Controls on the phone, tap Copy redirect address.
-2. On developer.spotify.com/dashboard, tap Create app. Any name works. Paste the address as the redirect URI, and pick
-   Web API if it asks.
-3. Copy the app's Client ID, go back and tap Paste.
-4. Tap Log in and agree. The browser then shows a page that cannot open, which is expected.
-5. Copy that page's whole address, go back and tap Paste.
-
-Spotify ends a login after 6 months. Then repeat steps 4 and 5.
+The phone page shows the steps whenever Spotify is not connected. Spotify ends a login after 6 months, and then only the
+last two steps show again.
 
 ## Code
 
 - `src/spotify.ts`: login (PKCE, so there is no secret) and requests. The login is saved only in this app's storage.
 - `src/store.ts`: what the screens show, and when Spotify is asked. That is every 5 seconds while playing, 10 otherwise,
   and also when a track ends and after a command. It stops while neither screen shows.
-- `src/GlassesScene.ts`: the glasses screen. The glasses move between the buttons themselves, so no dial key codes are
-  guessed. Keys they pass on are logged as "dial: key".
+- `src/cover.ts`: downloads the cover, and makes it grey and 176 px so that the glasses accept it.
+- `src/dial.ts`: reads the dial. Its key codes are guesses, because RayNeo does not document them. The glasses show
+  "Unknown dial key" and the number for any other key, so that it can be added there.
 
 `npm test` runs the tests, and `npm run check` checks the types.
 

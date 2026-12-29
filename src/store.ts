@@ -1,4 +1,5 @@
 import {appContext, clipboard, state} from 'rapp'
+import {showCover} from './cover'
 import type {DialMove} from './dial'
 import {REDIRECT, Spotify, SpotifyError, type Command, type Playing, type Problem} from './spotify'
 
@@ -14,6 +15,7 @@ export const GREEN = 0x44ff66
 
 const spotify = new Spotify()
 
+export {covers} from './cover'
 export type Guide = 'client' | 'login' | 'on'
 
 export const store = {
@@ -154,6 +156,7 @@ async function poll(): Promise<void> {
   }
   reading = false
   show()
+  void showCover(now?.cover ?? '')
   plan(now?.playing ? POLL_MS : IDLE_MS)
 }
 
@@ -251,6 +254,8 @@ export async function openDashboard(): Promise<string> {
 
 export async function otherClient(): Promise<string> {
   await spotify.forgetClient()
+  now = null
+  void showCover('')
   trouble = null
   show()
   return ''

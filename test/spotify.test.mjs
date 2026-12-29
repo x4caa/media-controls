@@ -98,7 +98,7 @@ test('reads tracks, podcasts, adverts and nothing', async () => {
   assert.deepEqual(parsePlayer({
     is_playing: true, progress_ms: 5, currently_playing_type: 'track', actions: {disallows: {skipping_prev: true}},
     item: {name: 'Song', duration_ms: 100, artists: [{name: 'A'}, {name: 'B'}]},
-  }), {title: 'Song', artist: 'A, B', playing: true, progress: 5, duration: 100, canNext: true, canPrevious: false})
+  }), {title: 'Song', artist: 'A, B', playing: true, progress: 5, duration: 100, canNext: true, canPrevious: false, cover: ''})
   assert.equal(parsePlayer({item: {name: 'Talk', show: {name: 'Pod'}}}).artist, 'Pod')
   assert.equal(parsePlayer({item: null, currently_playing_type: 'ad', is_playing: true}).title, 'Advertisement')
   assert.equal(parsePlayer({item: null, currently_playing_type: 'unknown'}), null)

@@ -1,4 +1,5 @@
 import {AbortSignal, Buffer, clipboard, crypto, externalLinks, fetch, storage, url} from 'rapp'
+import {pickCover} from './cover'
 
 /** Nothing listens here. The browser fails to open it, and its address bar then holds the login code to paste. */
 export const REDIRECT = 'http://127.0.0.1:8888/callback'
@@ -28,6 +29,8 @@ export interface Playing {
   duration: number
   canNext: boolean
   canPrevious: boolean
+  /** Address of the cover, or empty. */
+  cover: string
 }
 
 export type Command = 'play' | 'pause' | 'next' | 'previous'
@@ -54,6 +57,7 @@ export function parsePlayer(body: any): Playing | null {
     duration: Number(item?.duration_ms) || 0,
     canNext: disallows.skipping_next !== true,
     canPrevious: disallows.skipping_prev !== true,
+    cover: ad ? '' : pickCover(item.album?.images ?? item.images ?? item.show?.images),
   }
 }
 

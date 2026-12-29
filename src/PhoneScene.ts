@@ -1,5 +1,6 @@
 import {Button, Column, ForEach, Scroll, Space, Text, TextField, UIScene, state, type Size, type State, type UI} from 'rapp'
-import {GREEN, describe, login, openDashboard, otherClient, paste, store} from './store'
+import {describe} from './spotify'
+import {GREEN, copyRedirect, login, otherClient, paste, store} from './store'
 
 const WHITE = 0xe6e6e6
 const GREY = 0xa0a0a0
@@ -61,11 +62,11 @@ function PasteBox(hint: string, width: State<number>): UI {
 
 function ClientGuide(width: State<number>, run: Run): UI {
   return Column({}, [
-    Step('1. Create an app on Spotify\'s site. Any name works. Use this address as its redirect URI, and pick Web API.', width),
+    Step('1. Open developer.spotify.com/dashboard in your browser and create an app. Any name works. Pick Web API, and use this as its redirect URI:', width),
     Space(8),
     Fixed(store.redirect, width),
     Space(8),
-    Action('Copy address and open site', true, width, () => run(openDashboard)),
+    Action('Copy address', true, width, () => run(copyRedirect)),
     Space(20),
     Step('2. Copy the Client ID it shows, then come back.', width),
     Space(8),
@@ -77,9 +78,9 @@ function ClientGuide(width: State<number>, run: Run): UI {
 
 function LoginGuide(width: State<number>, run: Run): UI {
   return Column({}, [
-    Step('3. Log in and agree. The next page will not open, which is normal. Copy its whole address.', width),
+    Step('3. Get the login link, paste it into your browser and agree. The page after that will not open, which is normal. Copy its whole address.', width),
     Space(8),
-    Action('Log in to Spotify', true, width, () => run(login)),
+    Action('Get login link', true, width, () => run(login)),
     ForEach(store.links, () => {
       Space(8)
       Fixed(store.link, width)

@@ -1,7 +1,7 @@
 import {appContext, clipboard, state} from 'rapp'
 import {showCover} from './cover'
 import type {DialMove} from './dial'
-import {REDIRECT, Spotify, SpotifyError, type Command, type Playing, type Problem} from './spotify'
+import {REDIRECT, Spotify, SpotifyError, describe, type Command, type Playing, type Problem} from './spotify'
 
 const POLL_MS = 5000
 const IDLE_MS = 10_000
@@ -228,12 +228,18 @@ export async function login(): Promise<string> {
   const link = await spotify.startLogin()
   store.link.set(link)
   store.links.set(link ? ['link'] : [])
-  return link && 'The browser could not be opened. Copy the link below into it.'
+  if (!link) return ''
+  return await copy(link) ? 'Login link copied. Paste it into your browser.' : 'Copy the login link below into your browser.'
 }
 
-export const describe = (error: unknown): string => {
-  const {code, message} = (error ?? {}) as {code?: unknown; message?: unknown}
-  return [code, message].filter(part => part !== undefined && part !== '').join(' ') || String(error)
+async function copy(text: string): Promise<boolean> {
+  try {
+    await clipboard.write(text)
+    return true
+  } catch (error) {
+    console.log(`clipboard write: ${describe(error)}`)
+    return false
+  }
 }
 
 export async function paste(): Promise<string> {
@@ -273,16 +279,8 @@ export async function paste(): Promise<string> {
   }
 }
 
-export async function openDashboard(): Promise<string> {
-  const copied = await clipboard.write(REDIRECT).then(() => true, error => {
-    console.log(`clipboard write: ${describe(error)}`)
-    return false
-  })
-  const opened = await spotify.openDashboard()
-  return [
-    copied ? 'Address copied.' : 'RayNeo blocked copying. Hold the address in the box to copy it, or type it.',
-    opened ? '' : 'Then open developer.spotify.com/dashboard in your browser.',
-  ].join(' ').trim()
+export async function copyRedirect(): Promise<string> {
+  return await copy(REDIRECT) ? 'Address copied.' : 'RayNeo blocked copying. Hold the address in the box to copy it, or type it.'
 }
 
 export async function otherClient(): Promise<string> {

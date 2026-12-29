@@ -61,6 +61,11 @@ export function parsePlayer(body: any): Playing | null {
   }
 }
 
+export const describe = (error: unknown): string => {
+  const {code, message} = (error ?? {}) as {code?: unknown; message?: unknown}
+  return [code, message].filter(part => part !== undefined && part !== '').join(' ') || String(error)
+}
+
 /** One Spotify login. Uses PKCE, so there is no secret to keep in the app. */
 export class Spotify {
   clientId = ''
@@ -77,27 +82,13 @@ export class Spotify {
     this.loggedIn = this.refreshToken !== ''
   }
 
-  /** The page where the user makes a Client ID. Returns false when the browser could not be opened. */
-  async openDashboard(): Promise<boolean> {
-    try {
-      const request = await externalLinks.begin({
-        launchUrl: 'https://developer.spotify.com/dashboard', provider: 'spotify', purpose: 'spotify.dashboard',
-      })
-      request.result.catch(() => {})
-      await request.cancel().catch(() => {}) // Nothing comes back from this page.
-      return true
-    } catch {
-      return false
-    }
-  }
-
   async forgetClient(): Promise<void> {
     this.clientId = ''
     await storage.remove('client')
     await this.forget()
   }
 
-  /** Opens the login page. Returns its link instead when the browser could not be opened. */
+  /** Opens the login page. Returns its link instead when RayNeo cannot open the browser, as on Android in December 2026. */
   async startLogin(): Promise<string> {
     this.cancelLogin()
     const verifier = crypto.randomBytes(48).toString('base64url')
@@ -115,7 +106,8 @@ export class Spotify {
       request.result.catch(() => {}) // The code is pasted instead, so this one always runs out.
       await save(new url.URL(request.launchUrl).searchParams.get('state') ?? '')
       return ''
-    } catch {
+    } catch (error) {
+      console.log(`open login: ${describe(error)}`)
       const state = crypto.randomBytes(16).toString('base64url')
       await save(state)
       return `${launchUrl}&state=${state}`

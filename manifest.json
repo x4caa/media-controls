@@ -1,6 +1,6 @@
 {
   "package": "com.jax.mediacontrols",
-  "version": "0.2.1+3",
+  "version": "0.2.2+4",
   "name": "@string/app_name",
   "lang": "system",
   "icon": "res/app_icon.svg",

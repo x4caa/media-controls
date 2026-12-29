@@ -146,11 +146,10 @@ run('stops asking while neither screen shows', async () => {
 })
 
 run('shows the guide until Spotify is connected', async () => {
-  const {store, control, paste, login, openDashboard, otherClient, pass} = await begin(track(), false)
+  const {store, control, paste, login, copyRedirect, otherClient, pass} = await begin(track(), false)
   assert.deepEqual([store.guide.get(), store.title.get()], [['client'], 'Connect Spotify'])
-  assert.equal(await openDashboard(), 'Address copied.')
+  assert.equal(await copyRedirect(), 'Address copied.')
   assert.equal(control.clip, 'http://127.0.0.1:8888/callback')
-  assert.match(control.opened, /^https:\/\/developer\.spotify\.com\/dashboard/)
   assert.match(await paste(), /not a Client ID/)
   control.clip = 'a'.repeat(32)
   assert.equal(await paste(), 'Client ID saved.')
@@ -179,14 +178,16 @@ run('can be set up when RayNeo blocks the clipboard and the browser', async () =
   const app = await begin(track(), false)
   const {store, control, paste} = app
   control.noClipboard = true
-  assert.match(await app.openDashboard(), /^RayNeo blocked copying\. Hold the address/)
-  assert.match(control.opened, /dashboard/, 'the site still opens')
+  assert.match(await app.copyRedirect(), /^RayNeo blocked copying\. Hold the address/)
   assert.match(await paste(), /Hold the box to paste/)
   store.typed.set('a'.repeat(32))
   assert.equal(await paste(), 'Client ID saved.')
   assert.equal(store.typed.get(), '')
   control.noBrowser = true
-  assert.match(await app.login(), /Copy the link below/)
+  assert.match(await app.login(), /Copy the login link below/)
+  control.noClipboard = false
+  assert.match(await app.login(), /Login link copied/)
+  assert.equal(control.clip, store.link.get())
   const state = new URL(store.link.get()).searchParams.get('state')
   assert.deepEqual(store.links.get(), ['link'])
   const answer = control.answer

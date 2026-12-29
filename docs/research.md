@@ -1,5 +1,8 @@
 # What we can show and control
 
+Decided on 2026-12-29: Spotify only, through its web API (route 1 under "Without a separate helper app"), and way 1 of
+using the dial. The Android helper parts below are kept for reference.
+
 Checked on 2026-12-29 against `@rayneo/rapp-pack` 1.0.0 (its bundled docs and types) and the Android 14 (API 34)
 sources. Nothing here has been run on a phone or glasses yet unless it says so.
 
@@ -65,10 +68,9 @@ So the app has three inputs: left, right and press. Ways to use them:
 
 ## Still to test on the devices
 
-1. Which fields the players on the phone fill in.
-2. The dial's real key codes, including press.
-3. Whether the dial still reaches the app while the phone is locked.
-4. How album art looks in green.
+1. Logging in by pasting the address, on the phone.
+2. Moving between the buttons with the dial and pressing them.
+3. Whether the app keeps updating, and the dial still works, while the phone is locked.
 
 # Without a separate helper app
 
@@ -82,8 +84,8 @@ the media over a network connection. None of these routes has been tried yet.
 - The login lasts 6 months, then you log in again.
 - Only sees Spotify. The owner of the API key needs Spotify Premium, and control needs Premium too.
 - It has to ask repeatedly, and Spotify does not publish its limits, so changes made elsewhere show up late.
-- Open question: the address RayNeo's `externalLinks` login returns to is not documented, and Spotify needs it registered.
-  Fallback: log in once on a computer and paste the result into the phone page.
+- The address RayNeo's `externalLinks` login returns to is not documented, and Spotify needs it registered. So the app uses
+  `http://127.0.0.1:8888/callback`, which opens nothing, and the login code is copied from the browser's address bar.
 
 ## 2. Put it in Nav Helper, which is already installed
 

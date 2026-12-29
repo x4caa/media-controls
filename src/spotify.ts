@@ -1,4 +1,4 @@
-import {AbortSignal, Buffer, clipboard, crypto, externalLinks, fetch, storage, url} from 'rapp'
+import {AbortSignal, Buffer, crypto, externalLinks, fetch, storage, url} from 'rapp'
 import {pickCover} from './cover'
 
 /** Nothing listens here. The browser fails to open it, and its address bar then holds the login code to paste. */
@@ -97,8 +97,8 @@ export class Spotify {
     await this.forget()
   }
 
-  /** Opens the login page. Returns 'copied' when only a link on the clipboard was possible. */
-  async startLogin(): Promise<'opened' | 'copied'> {
+  /** Opens the login page. Returns its link instead when the browser could not be opened. */
+  async startLogin(): Promise<string> {
     this.cancelLogin()
     const verifier = crypto.randomBytes(48).toString('base64url')
     const challenge = crypto.createHash('sha256').update(verifier).digest() as Buffer
@@ -114,12 +114,11 @@ export class Spotify {
       this.cancelLogin = () => void request.cancel().catch(() => {})
       request.result.catch(() => {}) // The code is pasted instead, so this one always runs out.
       await save(new url.URL(request.launchUrl).searchParams.get('state') ?? '')
-      return 'opened'
+      return ''
     } catch {
       const state = crypto.randomBytes(16).toString('base64url')
       await save(state)
-      await clipboard.write(`${launchUrl}&state=${state}`)
-      return 'copied'
+      return `${launchUrl}&state=${state}`
     }
   }
 

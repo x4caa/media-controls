@@ -27,6 +27,12 @@ export const store = {
   phoneStatus: state('Starting...'),
   /** The setup steps to show, or 'on' once Spotify is connected. */
   guide: state<Guide>(['client']),
+  /** For the user to copy by hand, because RayNeo can refuse to use the clipboard. */
+  redirect: state(REDIRECT),
+  link: state(''),
+  links: state<string>([]),
+  /** What the user pasted into the box. The clipboard is read only when it is empty. */
+  typed: state(''),
 }
 
 const PROBLEMS: Record<Problem, string> = {
@@ -219,14 +225,33 @@ export function unknownKey(code: number, key = ''): void {
 }
 
 export async function login(): Promise<string> {
-  return await spotify.startLogin() === 'opened' ? '' : 'The browser could not be opened. The link is copied, so paste it into your browser.'
+  const link = await spotify.startLogin()
+  store.link.set(link)
+  store.links.set(link ? ['link'] : [])
+  return link && 'The browser could not be opened. Copy the link below into it.'
+}
+
+export const describe = (error: unknown): string => {
+  const {code, message} = (error ?? {}) as {code?: unknown; message?: unknown}
+  return [code, message].filter(part => part !== undefined && part !== '').join(' ') || String(error)
 }
 
 export async function paste(): Promise<string> {
+  let text = store.typed.get()
+  if (!text.trim()) {
+    try {
+      text = await clipboard.read() ?? ''
+    } catch (error) {
+      console.log(`clipboard read: ${describe(error)}`)
+      return 'RayNeo blocked reading the clipboard. Hold the box to paste there, then tap the button again.'
+    }
+  }
   try {
-    const kind = await spotify.paste(await clipboard.read() ?? '')
+    const kind = await spotify.paste(text)
     if (kind === 'client' || kind === 'login') {
       trouble = null
+      store.typed.set('')
+      store.links.set([])
       plan(0)
     }
     show()
@@ -236,10 +261,11 @@ export async function paste(): Promise<string> {
       unknown: 'That is not a Client ID or the address of the page after logging in.',
     }[kind]
   } catch (error) {
-    if (!(error instanceof SpotifyError)) return `Could not read the clipboard: ${String((error as {code?: string})?.code ?? error)}`
+    if (!(error instanceof SpotifyError)) throw error
     if (error.kind === 'setup') {
       await spotify.forgetClient()
       trouble = 'setup'
+      store.typed.set('')
       show()
       return 'Copy the Client ID again, then paste it.'
     }
@@ -248,12 +274,21 @@ export async function paste(): Promise<string> {
 }
 
 export async function openDashboard(): Promise<string> {
-  await clipboard.write(REDIRECT)
-  return await spotify.openDashboard() ? 'Address copied.' : 'Address copied. Now open developer.spotify.com/dashboard in your browser.'
+  const copied = await clipboard.write(REDIRECT).then(() => true, error => {
+    console.log(`clipboard write: ${describe(error)}`)
+    return false
+  })
+  const opened = await spotify.openDashboard()
+  return [
+    copied ? 'Address copied.' : 'RayNeo blocked copying. Hold the address in the box to copy it, or type it.',
+    opened ? '' : 'Then open developer.spotify.com/dashboard in your browser.',
+  ].join(' ').trim()
 }
 
 export async function otherClient(): Promise<string> {
   await spotify.forgetClient()
+  store.typed.set('')
+  store.links.set([])
   now = null
   void showCover('')
   trouble = null

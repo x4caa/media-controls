@@ -1,5 +1,5 @@
-import {Button, Column, ForEach, Scroll, Space, Text, UIScene, state, type Size, type State, type UI} from 'rapp'
-import {GREEN, login, openDashboard, otherClient, paste, store} from './store'
+import {Button, Column, ForEach, Scroll, Space, Text, TextField, UIScene, state, type Size, type State, type UI} from 'rapp'
+import {GREEN, describe, login, openDashboard, otherClient, paste, store} from './store'
 
 const WHITE = 0xe6e6e6
 const GREY = 0xa0a0a0
@@ -18,7 +18,7 @@ export class PhoneScene extends UIScene {
   }
 
   private readonly run = (action: () => Promise<string>): void => {
-    action().then(text => this.note.set(text || ' '), error => this.note.set(`That did not work: ${String(error?.code ?? error)}`))
+    action().then(text => this.note.set(text || ' '), error => this.note.set(`That did not work: ${describe(error)}`))
   }
 
   protected override buildContent(): UI {
@@ -49,13 +49,27 @@ function Action(label: string, main: boolean, width: State<number>, action: () =
   return Button({label}).design({kind: main ? 'primary' : 'secondary'}).style({width, height: 48}).onClick(action)
 }
 
+/** For copying by hand. */
+function Fixed(text: State<string>, width: State<number>): UI {
+  return TextField({bind: text, readOnly: true}).design({}).style({width, height: 48, fontSize: 15})
+}
+
+function PasteBox(hint: string, width: State<number>): UI {
+  return TextField({bind: store.typed, placeholder: hint, maxLength: 4000, autoCorrect: false, imeAction: 'done'})
+    .design({}).style({width, height: 48, fontSize: 15})
+}
+
 function ClientGuide(width: State<number>, run: Run): UI {
   return Column({}, [
-    Step('1. Create an app on Spotify\'s site. Any name works. Paste the copied address as its redirect URI, and pick Web API.', width),
+    Step('1. Create an app on Spotify\'s site. Any name works. Use this address as its redirect URI, and pick Web API.', width),
+    Space(8),
+    Fixed(store.redirect, width),
     Space(8),
     Action('Copy address and open site', true, width, () => run(openDashboard)),
     Space(20),
     Step('2. Copy the Client ID it shows, then come back.', width),
+    Space(8),
+    PasteBox('Client ID', width),
     Space(8),
     Action('Paste Client ID', true, width, () => run(paste)),
   ])
@@ -66,8 +80,14 @@ function LoginGuide(width: State<number>, run: Run): UI {
     Step('3. Log in and agree. The next page will not open, which is normal. Copy its whole address.', width),
     Space(8),
     Action('Log in to Spotify', true, width, () => run(login)),
+    ForEach(store.links, () => {
+      Space(8)
+      Fixed(store.link, width)
+    }, link => link),
     Space(20),
     Step('4. Come back and paste that address.', width),
+    Space(8),
+    PasteBox('Address', width),
     Space(8),
     Action('Paste address', true, width, () => run(paste)),
     Space(20),

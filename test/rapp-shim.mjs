@@ -5,7 +5,7 @@ export {Buffer} from 'node:buffer'
 export const crypto = nodeCrypto
 export const url = nodeUrl
 export const AbortSignal = globalThis.AbortSignal
-export const control = {answer: () => { throw new Error('offline') }, calls: [], noBrowser: false, opened: '', clip: '', visible: true, seen: () => {}}
+export const control = {answer: () => { throw new Error('offline') }, calls: [], noBrowser: false, noClipboard: false, opened: '', clip: '', visible: true, seen: () => {}}
 export const fetch = async (address, init) => {
   control.calls.push(`${init?.method ?? 'COVER'} ${address.replace(/^https:\/\/[^/]+/, '')}`)
   return control.answer(address, init)
@@ -15,7 +15,8 @@ export const storage = {
   get: async key => saved.has(key) ? JSON.parse(saved.get(key)) : null,
   set: async (key, value) => void saved.set(key, JSON.stringify(value)), remove: async key => void saved.delete(key),
 }
-export const clipboard = {read: async () => control.clip, write: async text => { control.clip = text }}
+const allowed = () => { if (control.noClipboard) throw Object.assign(new Error('refused'), {code: -1}) }
+export const clipboard = {read: async () => { allowed(); return control.clip }, write: async text => { allowed(); control.clip = text }}
 export const externalLinks = {begin: async ({launchUrl}) => {
   if (control.noBrowser) throw new Error('UNSUPPORTED')
   control.opened = `${launchUrl}&state=fromhost`

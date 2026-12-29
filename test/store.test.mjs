@@ -175,6 +175,28 @@ run('shows the guide until Spotify is connected', async () => {
   assert.deepEqual([store.guide.get(), store.title.get()], [['on'], 'Song'])
 })
 
+run('can be set up when RayNeo blocks the clipboard and the browser', async () => {
+  const app = await begin(track(), false)
+  const {store, control, paste} = app
+  control.noClipboard = true
+  assert.match(await app.openDashboard(), /^RayNeo blocked copying\. Hold the address/)
+  assert.match(control.opened, /dashboard/, 'the site still opens')
+  assert.match(await paste(), /Hold the box to paste/)
+  store.typed.set('a'.repeat(32))
+  assert.equal(await paste(), 'Client ID saved.')
+  assert.equal(store.typed.get(), '')
+  control.noBrowser = true
+  assert.match(await app.login(), /Copy the link below/)
+  const state = new URL(store.link.get()).searchParams.get('state')
+  assert.deepEqual(store.links.get(), ['link'])
+  const answer = control.answer
+  control.answer = (address, init) => address.includes('/api/token')
+    ? json(200, {access_token: 't', expires_in: 3600, refresh_token: 'r'}) : answer(address, init)
+  store.typed.set(`http://127.0.0.1:8888/callback?code=x&state=${state}`)
+  assert.equal(await paste(), 'Logged in.')
+  assert.deepEqual([store.guide.get(), store.links.get()], [['on'], []])
+})
+
 run('goes back to the login steps when the login has ended', async () => {
   const {store, control, pass} = await begin()
   control.answer = address => address.includes('/api/token') ? json(200, {access_token: 't', expires_in: 3600}) : json(401, {})

@@ -18,6 +18,9 @@ Or `npm run dev -- --port 17892` to push live updates (the other two apps use 17
 The phone page shows the steps whenever Spotify is not connected. Spotify ends a login after 6 months, and then only the
 last two steps show again.
 
+On the phone, RayNeo refused to copy the address with error -1, which it does not document. So the steps also have boxes
+to copy from and paste into by hand.
+
 ## Code
 
 - `src/spotify.ts`: login (PKCE, so there is no secret) and requests. The login is saved only in this app's storage.

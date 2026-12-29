@@ -20,7 +20,7 @@ async function fresh(loggedIn = true) {
 test('logs in by pasting the Client ID and then the address', async () => {
   const {spotify, control, shim, REDIRECT} = await fresh(false)
   assert.equal(await spotify.paste(` ${CLIENT}\n`), 'client')
-  assert.equal(await spotify.startLogin(), 'opened')
+  assert.equal(await spotify.startLogin(), '')
   const asked = new URL(control.opened).searchParams
   assert.equal(asked.get('redirect_uri'), REDIRECT)
   assert.equal(await spotify.paste('hello'), 'unknown')
@@ -41,11 +41,10 @@ test('logs in by pasting the Client ID and then the address', async () => {
   assert.equal(await shim.storage.get('refresh'), 'r1')
 })
 
-test('copies the login link when the browser cannot be opened', async () => {
+test('gives the login link when the browser cannot be opened', async () => {
   const {spotify, control} = await fresh()
   control.noBrowser = true
-  assert.equal(await spotify.startLogin(), 'copied')
-  const state = new URL(control.clip).searchParams.get('state')
+  const state = new URL(await spotify.startLogin()).searchParams.get('state')
   control.answer = () => json(200, {access_token: 't', expires_in: 3600, refresh_token: 'r2'})
   assert.equal(await spotify.paste(`http://127.0.0.1:8888/callback?code=x&state=${state}`), 'login')
 })

@@ -1,4 +1,4 @@
-import {AsyncImage, Column, ForEach, KeyEvent, Row, Space, Stack, Text, UIScene, state, type InputEvent, type Size, type UI} from 'rapp'
+import {Column, Custom, ForEach, KeyEvent, Row, Space, Stack, Text, UIScene, state, type InputEvent, type Size, type UI} from 'rapp'
 import {COVER, covers} from './cover'
 import {readDial} from './dial'
 import {GREEN, dial, store, unknownKey} from './store'
@@ -48,7 +48,8 @@ export class GlassesScene extends UIScene {
     return Column({}, [
       Row({}, [
         ForEach(covers, cover => {
-          AsyncImage({url: cover.id, fit: 'fit'}).style({width: COVER, height: COVER})
+          // Drawn, because AsyncImage closes the app on real glasses with "Invalid resource reference".
+          Custom({draw: ({canvas}) => { canvas.drawImage(cover.id, 0, 0, COVER, COVER) }}).style({width: COVER, height: COVER})
           Space(GAP)
         }, cover => cover.id),
         Column({}, [

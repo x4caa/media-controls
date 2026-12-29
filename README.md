@@ -27,6 +27,7 @@ steps use a login link to paste into the browser, and have boxes to copy from an
 - `src/store.ts`: what the screens show, and when Spotify is asked. That is every 5 seconds while playing, 10 otherwise,
   and also when a track ends and after a command. It stops while neither screen shows.
 - `src/cover.ts`: downloads the cover, and makes it grey and 176 px so that the glasses accept it.
+  It is drawn on a canvas, because `AsyncImage` closed the app on real glasses.
 - `src/dial.ts`: reads the dial. Its key codes are guesses, because RayNeo does not document them. The glasses show
   "Unknown dial key" and the number for any other key, so that it can be added there.
 

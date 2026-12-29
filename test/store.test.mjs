@@ -144,21 +144,41 @@ run('stops asking while neither screen shows', async () => {
   assert.equal(reads(), 2)
 })
 
-run('leads through the setup', async () => {
-  const {store, control, paste, login, pass} = await begin(track(), false)
-  assert.match(store.phoneStatus.get(), /^Step 1/)
-  assert.equal(await login(), 'Paste the Client ID first.')
+run('shows the guide until Spotify is connected', async () => {
+  const {store, control, paste, login, openDashboard, otherClient, pass} = await begin(track(), false)
+  assert.deepEqual([store.guide.get(), store.title.get()], [['client'], 'Connect Spotify'])
+  assert.equal(await openDashboard(), 'Address copied.')
+  assert.equal(control.clip, 'http://127.0.0.1:8888/callback')
+  assert.match(control.opened, /^https:\/\/developer\.spotify\.com\/dashboard/)
+  assert.match(await paste(), /not a Client ID/)
   control.clip = 'a'.repeat(32)
-  assert.match(await paste(), /Now tap Log in/)
-  assert.match(store.phoneStatus.get(), /^Step 2/)
+  assert.equal(await paste(), 'Client ID saved.')
+  assert.deepEqual(store.guide.get(), ['login'])
+  await otherClient()
+  assert.deepEqual(store.guide.get(), ['client'])
+  await paste()
   assert.equal(await login(), '')
   const answer = control.answer
-  control.answer = (address, init) => address.includes('/api/token')
-    ? json(200, {access_token: 't', expires_in: 3600, refresh_token: 'r'}) : answer(address, init)
+  let token = [400, {error: 'invalid_client'}]
+  control.answer = (address, init) => address.includes('/api/token') ? json(...token) : answer(address, init)
+  control.clip = 'http://127.0.0.1:8888/callback?code=x&state=fromhost'
+  assert.match(await paste(), /Client ID again/)
+  assert.deepEqual([store.guide.get(), store.phoneStatus.get()], [['client'], 'Spotify did not accept the Client ID'])
+  token = [200, {access_token: 't', expires_in: 3600, refresh_token: 'r'}]
+  control.clip = 'a'.repeat(32)
+  await paste()
+  await login()
   control.clip = 'http://127.0.0.1:8888/callback?code=x&state=fromhost'
   assert.equal(await paste(), 'Logged in.')
   await pass(200)
-  assert.equal(store.title.get(), 'Song')
+  assert.deepEqual([store.guide.get(), store.title.get()], [['on'], 'Song'])
+})
+
+run('goes back to the login steps when the login has ended', async () => {
+  const {store, control, pass} = await begin()
+  control.answer = address => address.includes('/api/token') ? json(200, {access_token: 't', expires_in: 3600}) : json(401, {})
+  await pass(5200)
+  assert.deepEqual([store.guide.get(), store.title.get(), store.phoneStatus.get()], [['login'], 'Connect Spotify', 'Log in to Spotify again'])
 })
 
 test('writes times', async () => {

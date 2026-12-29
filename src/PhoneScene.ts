@@ -1,5 +1,8 @@
-import {Button, Column, Space, Text, UIScene, state, type Size, type UI} from 'rapp'
-import {GREEN, copyRedirect, login, paste, store} from './store'
+import {Button, Column, ForEach, Scroll, Space, Text, UIScene, state, type Size, type State, type UI} from 'rapp'
+import {GREEN, login, openDashboard, otherClient, paste, store} from './store'
+
+const WHITE = 0xe6e6e6
+const GREY = 0xa0a0a0
 
 export class PhoneScene extends UIScene {
   private readonly width = state(360)
@@ -14,26 +17,60 @@ export class PhoneScene extends UIScene {
     this.inner.set(Math.max(120, size.width - 48))
   }
 
-  private run(action: () => Promise<string>): void {
+  private readonly run = (action: () => Promise<string>): void => {
     action().then(text => this.note.set(text || ' '), error => this.note.set(`That did not work: ${String(error?.code ?? error)}`))
   }
 
   protected override buildContent(): UI {
-    return Column({}, [
-      Text({str: 'Media Controls'}).style({width: this.inner, fontSize: 26, textColor: 0xe6e6e6}),
-      Space(8),
-      Text({str: store.phoneStatus, maxLines: 2}).style({width: this.inner, fontSize: 18, textColor: GREEN}),
-      Space(12),
-      Text({str: store.phoneHelp}).style({width: this.inner, fontSize: 16, textColor: 0xa0a0a0}),
-      Space(20),
-      Button({label: 'Paste'}).design({kind: 'primary'}).style({width: this.inner, height: 48}).onClick(() => this.run(paste)),
-      Space(12),
-      Button({label: 'Log in'}).design({kind: 'secondary'}).style({width: this.inner, height: 48}).onClick(() => this.run(login)),
-      Space(12),
-      Button({label: 'Copy redirect address'}).design({kind: 'secondary'}).style({width: this.inner, height: 48})
-        .onClick(() => this.run(copyRedirect)),
-      Space(16),
-      Text({str: this.note}).style({width: this.inner, fontSize: 16, textColor: 0xe6e6e6}),
-    ]).style({width: this.width, height: this.height, padding: 24, background: 0x000000})
+    return Scroll({}, [
+      Column({}, [
+        Text({str: 'Media Controls'}).style({width: this.inner, fontSize: 26, textColor: WHITE}),
+        Space(8),
+        Text({str: store.phoneStatus, maxLines: 2}).style({width: this.inner, fontSize: 18, textColor: GREEN}),
+        Text({str: this.note}).style({width: this.inner, fontSize: 16, textColor: WHITE}),
+        Space(8),
+        ForEach(store.guide, part => {
+          if (part === 'client') ClientGuide(this.inner, this.run)
+          else if (part === 'login') LoginGuide(this.inner, this.run)
+          else Step('Turn the dial on your glasses for the previous or next track. Press it to play or pause.', this.inner)
+        }, part => part),
+      ]).style({width: this.width, padding: 24}),
+    ]).style({width: this.width, height: this.height, background: 0x000000})
   }
+}
+
+type Run = (action: () => Promise<string>) => void
+
+function Step(text: string, width: State<number>): UI {
+  return Text({str: text}).style({width, fontSize: 17, textColor: GREY})
+}
+
+function Action(label: string, main: boolean, width: State<number>, action: () => void): UI {
+  return Button({label}).design({kind: main ? 'primary' : 'secondary'}).style({width, height: 48}).onClick(action)
+}
+
+function ClientGuide(width: State<number>, run: Run): UI {
+  return Column({}, [
+    Step('1. Create an app on Spotify\'s site. Any name works. Paste the copied address as its redirect URI, and pick Web API.', width),
+    Space(8),
+    Action('Copy address and open site', true, width, () => run(openDashboard)),
+    Space(20),
+    Step('2. Copy the Client ID it shows, then come back.', width),
+    Space(8),
+    Action('Paste Client ID', true, width, () => run(paste)),
+  ])
+}
+
+function LoginGuide(width: State<number>, run: Run): UI {
+  return Column({}, [
+    Step('3. Log in and agree. The next page will not open, which is normal. Copy its whole address.', width),
+    Space(8),
+    Action('Log in to Spotify', true, width, () => run(login)),
+    Space(20),
+    Step('4. Come back and paste that address.', width),
+    Space(8),
+    Action('Paste address', true, width, () => run(paste)),
+    Space(20),
+    Action('Use another Client ID', false, width, () => run(otherClient)),
+  ])
 }

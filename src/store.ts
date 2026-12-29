@@ -14,6 +14,8 @@ export const GREEN = 0x44ff66
 
 const spotify = new Spotify()
 
+export type Guide = 'client' | 'login' | 'on'
+
 export const store = {
   title: state('Media Controls'),
   detail: state(' '),
@@ -21,12 +23,13 @@ export const store = {
   /** How much of the track has played, 0 to 1. */
   done: state(0),
   phoneStatus: state('Starting...'),
-  phoneHelp: state(' '),
+  /** The setup steps to show, or 'on' once Spotify is connected. */
+  guide: state<Guide>(['client']),
 }
 
 const PROBLEMS: Record<Problem, string> = {
   setup: 'Spotify did not accept the Client ID',
-  login: 'Log in on your phone',
+  login: 'Log in to Spotify again',
   offline: 'Cannot reach Spotify',
   wait: 'Spotify asked to slow down',
   quota: 'Spotify limit reached. Press to retry',
@@ -77,8 +80,8 @@ function show(): void {
   const problem = trouble ? PROBLEMS[trouble] : ''
   // The glasses treat an empty text as missing, so a space stands for nothing.
   if (!ready()) {
-    put(store.title, trouble === 'setup' ? PROBLEMS.setup : 'Log in on your phone')
-    put(store.detail, 'Open Media Controls there')
+    put(store.title, 'Connect Spotify')
+    put(store.detail, '1. Open Media Controls on your phone\n2. Follow the steps there')
   } else if (now) {
     put(store.title, now.title || ' ')
     put(store.detail, notice || problem || now.artist || ' ')
@@ -90,18 +93,10 @@ function show(): void {
   put(store.time, now ? now.playing ? time : `Paused  ${time}` : ' ')
   put(store.done, now?.duration ? at / now.duration : 0)
 
-  if (!spotify.clientId || trouble === 'setup') {
-    put(store.phoneStatus, trouble === 'setup' ? PROBLEMS.setup : 'Step 1 of 2: connect to Spotify')
-    put(store.phoneHelp, 'Open developer.spotify.com/dashboard and create an app. For its redirect address, use the button below. '
-      + 'Then copy its Client ID, come back and tap Paste.')
-  } else if (!spotify.loggedIn) {
-    put(store.phoneStatus, 'Step 2 of 2: log in')
-    put(store.phoneHelp, 'Tap Log in and agree. The browser then shows a page that cannot open, which is expected. '
-      + 'Copy the whole address of that page, come back and tap Paste.')
-  } else {
-    put(store.phoneStatus, problem || (now ? `${now.playing ? 'Playing' : 'Paused'}: ${now.title}` : 'Connected. Nothing playing.'))
-    put(store.phoneHelp, 'Turn the dial on your glasses for the previous or next track. Press it to play or pause.')
-  }
+  const guide: Guide = !spotify.clientId ? 'client' : !spotify.loggedIn ? 'login' : 'on'
+  if (store.guide.get()[0] !== guide) store.guide.set([guide])
+  put(store.phoneStatus, guide !== 'on' ? problem || 'Connect Spotify'
+    : problem || (now ? `${now.playing ? 'Playing' : 'Paused'}: ${now.title}` : 'Connected. Nothing playing.'))
 }
 
 function hush(): void {
@@ -135,12 +130,12 @@ function plan(ms: number): void {
 function failed(error: unknown): Problem {
   const problem = error instanceof SpotifyError ? error : new SpotifyError('offline')
   if (problem.kind === 'wait') waitUntil = Date.now() + problem.waitMs
-  if (problem.kind === 'login') now = null
+  if (problem.kind === 'login' || problem.kind === 'setup') now = null
   return problem.kind
 }
 
 async function poll(): Promise<void> {
-  if (reading || !ready() || !watched() || trouble === 'quota' || trouble === 'setup') return
+  if (reading || !ready() || !watched() || trouble === 'quota') return
   if (Date.now() < waitUntil) return plan(0)
   reading = true
   const before = commands
@@ -155,6 +150,7 @@ async function poll(): Promise<void> {
     }
   } catch (error) {
     trouble = failed(error)
+    if (trouble === 'setup') await spotify.forgetClient()
   }
   reading = false
   show()
@@ -220,7 +216,6 @@ export function unknownKey(code: number, key = ''): void {
 }
 
 export async function login(): Promise<string> {
-  if (!spotify.clientId) return 'Paste the Client ID first.'
   return await spotify.startLogin() === 'opened' ? '' : 'The browser could not be opened. The link is copied, so paste it into your browser.'
 }
 
@@ -233,21 +228,32 @@ export async function paste(): Promise<string> {
     }
     show()
     return {
-      client: 'Client ID saved. Now tap Log in.', login: 'Logged in.', declined: 'Spotify says the login was declined.',
+      client: 'Client ID saved.', login: 'Logged in.', declined: 'Spotify says the login was declined.',
       old: 'That address is from an older login. Tap Log in and try again.',
       unknown: 'That is not a Client ID or the address of the page after logging in.',
     }[kind]
   } catch (error) {
     if (!(error instanceof SpotifyError)) return `Could not read the clipboard: ${String((error as {code?: string})?.code ?? error)}`
-    if (error.kind === 'setup') trouble = 'setup'
-    show()
-    return `${PROBLEMS[error.kind]}.`
+    if (error.kind === 'setup') {
+      await spotify.forgetClient()
+      trouble = 'setup'
+      show()
+      return 'Copy the Client ID again, then paste it.'
+    }
+    return `${PROBLEMS[error.kind]}. Try again.`
   }
 }
 
-export async function copyRedirect(): Promise<string> {
+export async function openDashboard(): Promise<string> {
   await clipboard.write(REDIRECT)
-  return `Copied ${REDIRECT}`
+  return await spotify.openDashboard() ? 'Address copied.' : 'Address copied. Now open developer.spotify.com/dashboard in your browser.'
+}
+
+export async function otherClient(): Promise<string> {
+  await spotify.forgetClient()
+  trouble = null
+  show()
+  return ''
 }
 
 export async function start(): Promise<void> {

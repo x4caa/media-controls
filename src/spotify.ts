@@ -73,6 +73,26 @@ export class Spotify {
     this.loggedIn = this.refreshToken !== ''
   }
 
+  /** The page where the user makes a Client ID. Returns false when the browser could not be opened. */
+  async openDashboard(): Promise<boolean> {
+    try {
+      const request = await externalLinks.begin({
+        launchUrl: 'https://developer.spotify.com/dashboard', provider: 'spotify', purpose: 'spotify.dashboard',
+      })
+      request.result.catch(() => {})
+      await request.cancel().catch(() => {}) // Nothing comes back from this page.
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  async forgetClient(): Promise<void> {
+    this.clientId = ''
+    await storage.remove('client')
+    await this.forget()
+  }
+
   /** Opens the login page. Returns 'copied' when only a link on the clipboard was possible. */
   async startLogin(): Promise<'opened' | 'copied'> {
     this.cancelLogin()
@@ -166,7 +186,8 @@ export class Spotify {
     })
     if (response.status === 400 || response.status === 401) {
       const {error} = await read(response)
-      if (error !== 'invalid_grant') throw new SpotifyError('setup')
+      if (error === 'invalid_client') throw new SpotifyError('setup')
+      if (error !== 'invalid_grant') throw new SpotifyError('refused')
       if (fields.grant_type === 'refresh_token') await this.forget()
       throw new SpotifyError('login')
     }

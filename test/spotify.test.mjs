@@ -85,6 +85,8 @@ test('only a rejected login is forgotten', async () => {
   await assert.rejects(spotify.player(), kind('offline'))
   control.answer = () => json(400, {error: 'invalid_client'})
   await assert.rejects(spotify.player(), kind('setup'))
+  control.answer = () => json(400, {error: 'something_new'})
+  await assert.rejects(spotify.player(), kind('refused'))
   assert.equal(await shim.storage.get('refresh'), 'r1')
   control.answer = () => json(400, {error: 'invalid_grant'})
   await assert.rejects(spotify.player(), kind('login'))

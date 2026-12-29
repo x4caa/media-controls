@@ -1,0 +1,152 @@
+import assert from 'node:assert/strict'
+import {mock, test} from 'node:test'
+import {json, load} from './load.mjs'
+
+const track = (more = {}) => ({
+  is_playing: true, progress_ms: 60_000, currently_playing_type: 'track',
+  item: {name: 'Song', duration_ms: 200_000, artists: [{name: 'Band'}]}, ...more,
+})
+
+/** Starts the app with a stand-in Spotify and a clock that only moves when told. */
+async function begin(first = track(), loggedIn = true) {
+  const app = await load('store')
+  const {control, storage} = app.shim
+  if (loggedIn) {
+    await storage.set('client', 'a'.repeat(32))
+    await storage.set('refresh', 'r')
+  }
+  const spotify = {player: first, status: 200, command: 204, headers: {}}
+  control.answer = (address, {method}) => {
+    if (address.includes('/api/token')) return json(200, {access_token: 't', expires_in: 3600})
+    if (method === 'GET') return json(spotify.player ? spotify.status : 204, spotify.player, spotify.headers)
+    return json(spotify.command, {})
+  }
+  mock.timers.enable({apis: ['setTimeout', 'setInterval', 'Date'], now: 1_000_000})
+  const pass = async ms => {
+    for (let left = ms; left >= 0; left -= 100) {
+      mock.timers.tick(Math.min(100, left))
+      for (let i = 0; i < 12; i++) await new Promise(resolve => setImmediate(resolve))
+    }
+  }
+  await app.start()
+  await pass(100)
+  const reads = () => control.calls.filter(call => call.startsWith('GET')).length
+  const sent = () => control.calls.filter(call => /player\/\w/.test(call)).map(call => call.replace('/v1/me/player', ''))
+  return {...app, control, spotify, pass, reads, sent}
+}
+const run = (name, body) => test(name, async () => {
+  try { await body() } finally { mock.timers.reset() }
+})
+
+run('shows the track and counts on between requests', async () => {
+  const {store, pass, reads} = await begin()
+  assert.deepEqual([store.title.get(), store.detail.get(), store.icon.get().playing], ['Song', 'Band', true])
+  await pass(3000)
+  assert.match(store.time.get(), /^1:0[23] \/ 3:20$/)
+  assert.ok(store.done.get() > 0.31 && store.done.get() < 0.32)
+  assert.equal(reads(), 1)
+  await pass(3000)
+  assert.equal(reads(), 2)
+})
+
+run('asks for the next track as soon as one ends, without a burst', async () => {
+  const {store, spotify, pass, reads} = await begin(track({progress_ms: 198_000}))
+  spotify.player = track({progress_ms: 200_000})
+  await pass(4000)
+  assert.equal(reads(), 2)
+  spotify.player = track({progress_ms: 0, item: {name: 'Next', duration_ms: 1000_000, artists: []}})
+  await pass(6000)
+  assert.equal(store.title.get(), 'Next')
+  assert.ok(reads() <= 4, String(reads()))
+})
+
+run('play and pause show at once and an older answer does not undo them', async () => {
+  const {store, spotify, press, pass, sent} = await begin()
+  press('toggle')
+  assert.equal(store.icon.get().playing, false)
+  await pass(300)
+  assert.deepEqual(sent(), ['PUT /pause'])
+  spotify.player = track({is_playing: false})
+  await pass(3000)
+  assert.equal(store.icon.get().playing, false)
+  press('toggle')
+  press('toggle')
+  await pass(300)
+  assert.deepEqual(sent(), ['PUT /pause', 'PUT /play', 'PUT /pause'], 'two quick presses are both sent, in order')
+})
+
+run('skips, and refuses a skip that Spotify has turned off', async () => {
+  const {store, spotify, press, pass, sent} = await begin(track({actions: {disallows: {skipping_prev: true}}}))
+  assert.deepEqual([store.previousShade.get(), store.nextShade.get()], [0.2, 1])
+  press('previous')
+  assert.equal(store.detail.get(), 'Spotify did not allow that')
+  spotify.player = track({item: {name: 'Second', duration_ms: 9000, artists: []}})
+  press('next')
+  await pass(1200)
+  assert.deepEqual(sent(), ['POST /next'])
+  assert.equal(store.title.get(), 'Second')
+})
+
+run('says what to do when nothing is open', async () => {
+  const {store, spotify, press, pass} = await begin(null)
+  assert.deepEqual([store.title.get(), store.time.get()], ['Nothing playing', ' '])
+  spotify.command = 404
+  press('toggle')
+  await pass(300)
+  assert.equal(store.detail.get(), 'Open Spotify on your phone first')
+  await pass(5000)
+  assert.equal(store.detail.get(), 'Start something on Spotify')
+})
+
+run('waits as long as Spotify asks, and stops at the limit until a press', async () => {
+  const {store, spotify, press, pass, reads} = await begin()
+  spotify.status = 429
+  spotify.headers = {'retry-after': '20'}
+  await pass(5200)
+  assert.equal(reads(), 2)
+  await pass(18_000)
+  assert.equal(reads(), 2)
+  spotify.player = {error: {reason: 'QUOTA_EXCEEDED'}}
+  await pass(3000)
+  assert.equal(reads(), 3)
+  await pass(60_000)
+  assert.equal(reads(), 3)
+  spotify.status = 200
+  spotify.player = track()
+  press('toggle')
+  await pass(300)
+  assert.deepEqual([reads(), store.detail.get()], [4, 'Band'])
+})
+
+run('stops asking while neither screen shows', async () => {
+  const {control, pass, reads} = await begin()
+  control.visible = false
+  await pass(30_000)
+  assert.equal(reads(), 1)
+  control.visible = true
+  control.seen({target: 'glasses', visible: true})
+  await pass(200)
+  assert.equal(reads(), 2)
+})
+
+run('leads through the setup', async () => {
+  const {store, control, paste, login, pass} = await begin(track(), false)
+  assert.match(store.phoneStatus.get(), /^Step 1/)
+  assert.equal(await login(), 'Paste the Client ID first.')
+  control.clip = 'a'.repeat(32)
+  assert.match(await paste(), /Now tap Log in/)
+  assert.match(store.phoneStatus.get(), /^Step 2/)
+  assert.equal(await login(), '')
+  const answer = control.answer
+  control.answer = (address, init) => address.includes('/api/token')
+    ? json(200, {access_token: 't', expires_in: 3600, refresh_token: 'r'}) : answer(address, init)
+  control.clip = 'http://127.0.0.1:8888/callback?code=x&state=fromhost'
+  assert.equal(await paste(), 'Logged in.')
+  await pass(200)
+  assert.equal(store.title.get(), 'Song')
+})
+
+test('writes times', async () => {
+  const {clock} = await load('store')
+  assert.deepEqual([0, 61_000, 3_725_000].map(clock), ['0:00', '1:01', '1:02:05'])
+})

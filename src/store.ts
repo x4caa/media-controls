@@ -1,5 +1,5 @@
 import {appContext, clipboard, state} from 'rapp'
-import {showCover} from './cover'
+import {coverSpace, showCover} from './cover'
 import type {DialMove} from './dial'
 import {REDIRECT, Spotify, SpotifyError, describe, type Command, type Playing, type Problem} from './spotify'
 
@@ -22,6 +22,8 @@ export const store = {
   title: state('Media Controls'),
   detail: state(' '),
   time: state(' '),
+  /** One item while the pause icon should be on the cover. */
+  paused: state<{id: string}>([]),
   /** How much of the track has played, 0 to 1. */
   done: state(0),
   phoneStatus: state('Starting...'),
@@ -98,7 +100,10 @@ function show(): void {
     put(store.detail, notice || (problem ? ' ' : 'Start something on Spotify'))
   }
   const time = now?.duration ? `${clock(at)} / ${clock(now.duration)}` : clock(at)
-  put(store.time, now ? now.playing ? time : `Paused  ${time}` : ' ')
+  // Without a cover there is nothing to put the icon on, so the word is used instead.
+  const icon = !!now && !now.playing && coverSpace.get()
+  if (icon !== store.paused.get().length > 0) store.paused.set(icon ? [{id: 'paused'}] : [])
+  put(store.time, now ? now.playing || icon ? time : `Paused  ${time}` : ' ')
   put(store.done, now?.duration ? at / now.duration : 0)
 
   const guide: Guide = !spotify.clientId ? 'client' : !spotify.loggedIn ? 'login' : 'on'
@@ -161,8 +166,9 @@ async function poll(): Promise<void> {
     if (trouble === 'setup') await spotify.forgetClient()
   }
   reading = false
-  show()
+  // First, because the pause icon depends on whether there is a cover.
   void showCover(now?.cover ?? '')
+  show()
   plan(now?.playing ? POLL_MS : IDLE_MS)
 }
 

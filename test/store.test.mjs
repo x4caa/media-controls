@@ -245,6 +245,17 @@ run('shows the cover, keeps the old one until the next is ready, and frees it', 
   assert.deepEqual([covers.get(), images.live.size, app.coverSpace.get()], [[], 0, false])
 })
 
+run('shows a pause icon on the cover instead of the word', async () => {
+  const paused = withCover('One')
+  paused.is_playing = false
+  const app = await begin(paused)
+  assert.equal(app.store.paused.get().length, 1)
+  assert.doesNotMatch(app.store.time.get(), /Paused/)
+  app.spotify.player = withCover('One')
+  await app.pass(10_200)
+  assert.equal(app.store.paused.get().length, 0)
+})
+
 run('keeps space for a cover while it loads, so the text does not move', async () => {
   const app = await begin(null)
   assert.equal(app.coverSpace.get(), false)

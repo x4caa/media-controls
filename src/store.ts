@@ -15,7 +15,7 @@ export const GREEN = 0x44ff66
 
 const spotify = new Spotify()
 
-export {covers} from './cover'
+export {coverSpace, covers} from './cover'
 export type Guide = 'client' | 'login' | 'on'
 
 export const store = {

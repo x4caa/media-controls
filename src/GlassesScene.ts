@@ -1,5 +1,5 @@
 import {Column, Custom, ForEach, KeyEvent, Row, Space, Stack, Text, UIScene, state, type InputEvent, type Size, type UI} from 'rapp'
-import {COVER, covers} from './cover'
+import {COVER, coverSpace, covers} from './cover'
 import {readDial} from './dial'
 import {GREEN, dial, store, unknownKey} from './store'
 
@@ -10,13 +10,15 @@ export class GlassesScene extends UIScene {
   private readonly width = state(540)
   private readonly height = state(220)
   private readonly inner = state(508)
-  private readonly text = state(508)
+  private readonly text = state(507)
+  /** Width of the cover and the gap after it. 1 without a cover, for the same reason as the bar below. */
+  private readonly art = state(1)
   /** Never 0, because a node without a width closed the app on real glasses in Better Navigation. */
   private readonly bar = state(1)
   private readonly stop: Array<() => void> = []
 
   protected override onCreate(): void {
-    this.stop.push(store.done.subscribe(() => this.measure()), covers.subscribe(() => this.measure()))
+    this.stop.push(store.done.subscribe(() => this.measure()), coverSpace.subscribe(() => this.measure()))
     this.measure()
   }
 
@@ -31,7 +33,9 @@ export class GlassesScene extends UIScene {
   private measure(): void {
     const bar = Math.max(1, Math.round(this.inner.get() * store.done.get()))
     if (bar !== this.bar.get()) this.bar.set(bar)
-    const text = Math.max(1, this.inner.get() - (covers.get().length ? COVER + GAP : 0))
+    const art = coverSpace.get() ? COVER + GAP : 1
+    if (art !== this.art.get()) this.art.set(art)
+    const text = Math.max(1, this.inner.get() - art)
     if (text !== this.text.get()) this.text.set(text)
   }
 
@@ -47,11 +51,12 @@ export class GlassesScene extends UIScene {
   protected override buildContent(): UI {
     return Column({}, [
       Row({}, [
-        ForEach(covers, cover => {
-          // Drawn, because AsyncImage closes the app on real glasses with "Invalid resource reference".
-          Custom({draw: ({canvas}) => { canvas.drawImage(cover.id, 0, 0, COVER, COVER) }}).style({width: COVER, height: COVER})
-          Space(GAP)
-        }, cover => cover.id),
+        Row({}, [
+          ForEach(covers, cover => {
+            // Drawn, because AsyncImage closes the app on real glasses with "Invalid resource reference".
+            Custom({draw: ({canvas}) => { canvas.drawImage(cover.id, 0, 0, COVER, COVER) }}).style({width: COVER, height: COVER})
+          }, cover => cover.id),
+        ]).style({width: this.art, height: COVER}),
         Column({}, [
           Text({str: store.title, maxLines: 2, gravity: 'bottomStart'}).style({width: this.text, height: 72, fontSize: 28, textColor: GREEN}),
           Text({str: store.detail, maxLines: 2}).style({width: this.text, height: 64, fontSize: 24, textColor: GREEN}),

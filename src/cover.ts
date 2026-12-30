@@ -7,6 +7,8 @@ export interface Cover {id: string}
 
 /** Holds the current cover, or nothing. The previous one stays until the next is ready, so the text does not jump. */
 export const covers = state<Cover>([])
+/** Whether to keep space for a cover. True while one is still loading, so the text does not move when it arrives. */
+export const coverSpace = state(false)
 
 let wanted = ''
 let shown = ''
@@ -27,7 +29,12 @@ export async function showCover(address: string): Promise<void> {
   if (address !== wanted) {
     wanted = address
     tries = 0
-    if (!address) return clear()
+    if (!address) {
+      clear()
+      coverSpace.set(false)
+      return
+    }
+    coverSpace.set(true)
   }
   if (!address || loading || tries >= TRIES || shown === address) return
   loading = true
@@ -42,7 +49,10 @@ export async function showCover(address: string): Promise<void> {
     } else next.dispose()
   } catch (error) {
     console.log(`cover: ${String((error as {code?: string})?.code ?? error)}`)
-    if (address === wanted) clear()
+    if (address === wanted) {
+      clear()
+      if (tries >= TRIES) coverSpace.set(false)
+    }
   }
   loading = false
   if (address !== wanted) void showCover(wanted)

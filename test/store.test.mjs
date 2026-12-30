@@ -242,7 +242,20 @@ run('shows the cover, keeps the old one until the next is ready, and frees it', 
   assert.deepEqual([...images.live], [covers.get()[0].id], 'only the shown cover is kept')
   app.spotify.player = null
   await app.pass(5200)
-  assert.deepEqual([covers.get(), images.live.size], [[], 0])
+  assert.deepEqual([covers.get(), images.live.size, app.coverSpace.get()], [[], 0, false])
+})
+
+run('keeps space for a cover while it loads, so the text does not move', async () => {
+  const app = await begin(null)
+  assert.equal(app.coverSpace.get(), false)
+  let finish
+  app.spotify.cover = () => new Promise(resolve => { finish = resolve })
+  app.spotify.player = withCover('One')
+  await app.pass(10_200)
+  assert.deepEqual([app.store.title.get(), app.coverSpace.get(), app.covers.get().length], ['One', true, 0])
+  finish(new Response('jpeg'))
+  await app.pass(300)
+  assert.deepEqual([app.coverSpace.get(), app.covers.get().length], [true, 1])
 })
 
 run('does without a cover that does not load, after a few tries', async () => {
@@ -250,6 +263,6 @@ run('does without a cover that does not load, after a few tries', async () => {
   app.spotify.cover = () => new Response('', {status: 500})
   app.spotify.player = withCover('Two')
   await app.pass(40_000)
-  assert.deepEqual(app.covers.get(), [])
+  assert.deepEqual([app.covers.get(), app.coverSpace.get()], [[], false])
   assert.equal(app.control.calls.filter(call => call.includes('Two')).length, 3)
 })

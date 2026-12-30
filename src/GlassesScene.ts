@@ -4,6 +4,8 @@ import {readDial} from './dial'
 import {GREEN, dial, store, unknownKey} from './store'
 
 const GAP = 16
+/** Dimmed to save battery, because only lit pixels give off light on these glasses. */
+const COVER_OPACITY = 0.5
 
 /** Laid out for the 540 x 220 display, keeping 16 px clear at the sides and 8 px at the top and bottom. */
 export class GlassesScene extends UIScene {
@@ -54,7 +56,7 @@ export class GlassesScene extends UIScene {
         Row({}, [
           ForEach(covers, cover => {
             // Drawn, because AsyncImage closes the app on real glasses with "Invalid resource reference".
-            Custom({draw: ({canvas}) => { canvas.drawImage(cover.id, 0, 0, COVER, COVER) }}).style({width: COVER, height: COVER})
+            Custom({draw: ({canvas}) => { canvas.drawImage(cover.id, 0, 0, COVER, COVER) }}).style({width: COVER, height: COVER, opacity: COVER_OPACITY})
           }, cover => cover.id),
         ]).style({width: this.art, height: COVER}),
         Column({}, [

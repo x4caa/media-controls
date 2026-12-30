@@ -2,6 +2,10 @@
 
 Shows what Spotify is playing on RayNeo iO glasses, with the cover, title, artist and progress. Needs Spotify Premium.
 
+![Congrats by OsamaSon playing: cover, title, artist, time and progress bar in green on black](docs/playing.png)
+
+*Drawn on a computer from the app's layout. The font and shades on the glasses can differ a little.*
+
 - **Turn the dial:** previous or next track
 - **Press the dial:** play or pause
 

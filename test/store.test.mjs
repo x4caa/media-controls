@@ -44,7 +44,7 @@ run('shows the track and counts on between requests', async () => {
   assert.deepEqual([store.title.get(), store.detail.get()], ['Song', 'Band'])
   await pass(3000)
   assert.match(store.time.get(), /^1:0[23] \/ 3:20$/)
-  assert.ok(store.done.get() > 0.31 && store.done.get() < 0.32)
+  assert.ok(store.bars.get()[0].from > 0.29 && store.bars.get()[0].from < 0.32)
   assert.equal(reads(), 1)
   await pass(3000)
   assert.equal(reads(), 2)
@@ -243,6 +243,29 @@ run('shows the cover, keeps the old one until the next is ready, and frees it', 
   app.spotify.player = null
   await app.pass(5200)
   assert.deepEqual([covers.get(), images.live.size, app.coverSpace.get()], [[], 0, false])
+})
+
+run('sends the progress bar only when it has to move differently', async () => {
+  const at = (progress_ms, is_playing = true) => ({...withCover('One'), progress_ms, is_playing})
+  const app = await begin(at(50_000))
+  const bar = () => app.store.bars.get()[0]
+  const first = bar()
+  assert.deepEqual([first.from, first.ms], [0.25, 150_000])
+  for (const progress of [55_000, 60_300]) {
+    app.spotify.player = at(progress)
+    await app.pass(5000)
+  }
+  assert.equal(bar().id, first.id, 'playing on sends nothing')
+  app.spotify.player = at(150_000)
+  await app.pass(5200)
+  assert.notEqual(bar().id, first.id, 'a jump moves it')
+  assert.equal(bar().from, 0.75)
+  app.spotify.player = at(152_000, false)
+  await app.pass(5200)
+  assert.deepEqual([bar().from, bar().ms], [0.76, 0], 'stands still while paused')
+  app.spotify.player = null
+  await app.pass(10_200)
+  assert.deepEqual(app.store.bars.get(), [])
 })
 
 run('shows a pause icon on the cover instead of the word', async () => {

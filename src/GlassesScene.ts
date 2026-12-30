@@ -23,15 +23,14 @@ export class GlassesScene extends UIScene {
   private readonly height = state(220)
   private readonly inner = state(508)
   private readonly text = state(507)
-  /** Width of the cover and the gap after it. 1 without a cover, for the same reason as the bar below. */
+  /** Width of the cover and the gap after it. Never 0, because a node without a width closed the app on real glasses
+   *  in Better Navigation. */
   private readonly art = state(1)
-  /** Never 0, because a node without a width closed the app on real glasses in Better Navigation. */
-  private readonly bar = state(1)
   private readonly coverOpacity = state(COVER_OPACITY)
   private readonly stop: Array<() => void> = []
 
   protected override onCreate(): void {
-    this.stop.push(store.done.subscribe(() => this.measure()), coverSpace.subscribe(() => this.measure()),
+    this.stop.push(coverSpace.subscribe(() => this.measure()),
       store.paused.subscribe(() => this.measure()))
     this.measure()
   }
@@ -47,8 +46,6 @@ export class GlassesScene extends UIScene {
   private measure(): void {
     const opacity = store.paused.get().length ? PAUSED_OPACITY : COVER_OPACITY
     if (opacity !== this.coverOpacity.get()) this.coverOpacity.set(opacity)
-    const bar = Math.max(1, Math.round(this.inner.get() * store.done.get()))
-    if (bar !== this.bar.get()) this.bar.set(bar)
     const art = coverSpace.get() ? COVER + GAP : 1
     if (art !== this.art.get()) this.art.set(art)
     const text = Math.max(1, this.inner.get() - art)
@@ -86,7 +83,13 @@ export class GlassesScene extends UIScene {
       Space(12),
       Stack({gravity: 'centerStart'}, [
         Stack({}).style({width: this.inner, height: 2, background: GREEN, opacity: 0.4}),
-        Stack({}).style({width: this.bar, height: 6, background: GREEN}),
+        ForEach(store.bars, bar => {
+          // Full width, and slid in from the left. The parent cuts off what sticks out.
+          const width = this.inner.get()
+          const from = (bar.from - 1) * width
+          const fill = Stack({}).style({width, height: 6, background: GREEN, translateX: from})
+          if (bar.ms > 0) fill.animate({translateX: {from, to: 0}}, {duration: bar.ms})
+        }, bar => bar.id),
       ]).style({width: this.inner, height: 6}),
     ])
       .style({width: this.width, height: this.height, padding: {left: 16, right: 16, top: 8, bottom: 8}, background: 0x000000})

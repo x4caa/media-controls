@@ -12,11 +12,16 @@ const NOTICE_MS = 4000
 /** One flick of the dial clicks several times. Clicks this close together, in one direction, skip one track. */
 const FLICK_MS = 400
 export const GREEN = 0x44ff66
+/** Answers from Spotify arrive with varying delay. Smaller differences than this are not worth moving the bar for. */
+const BAR_DRIFT_MS = 1500
 
 const spotify = new Spotify()
 
 export {coverSpace, covers} from './cover'
 export type Guide = 'client' | 'login' | 'on'
+
+/** The filled part of the progress bar: where it starts, 0 to 1, and how long it takes to fill. 0 ms stands still. */
+export interface Bar {id: string; from: number; ms: number}
 
 export const store = {
   title: state('Media Controls'),
@@ -24,8 +29,8 @@ export const store = {
   time: state(' '),
   /** One item while the pause icon should be on the cover. */
   paused: state<{id: string}>([]),
-  /** How much of the track has played, 0 to 1. */
-  done: state(0),
+  /** One item while a track shows. It is replaced only when the bar has to move differently, not as time passes. */
+  bars: state<Bar>([]),
   phoneStatus: state('Starting...'),
   /** The setup steps to show, or 'on' once Spotify is connected. */
   guide: state<Guide>(['client']),
@@ -104,12 +109,30 @@ function show(): void {
   const icon = !!now && !now.playing && coverSpace.get()
   if (icon !== store.paused.get().length > 0) store.paused.set(icon ? [{id: 'paused'}] : [])
   put(store.time, now ? now.playing || icon ? time : `Paused  ${time}` : ' ')
-  put(store.done, now?.duration ? at / now.duration : 0)
+  showBar(at)
 
   const guide: Guide = !spotify.clientId ? 'client' : !spotify.loggedIn ? 'login' : 'on'
   if (store.guide.get()[0] !== guide) store.guide.set([guide])
   put(store.phoneStatus, guide !== 'on' ? problem || 'Connect Spotify'
     : problem || (now ? `${now.playing ? 'Playing' : 'Paused'}: ${now.title}` : 'Connected. Nothing playing.'))
+}
+
+/** What the bar on the glasses is doing now, or null to send it again. */
+let bar: {duration: number; at: number; since: number; playing: boolean} | null = null
+let barId = 0
+
+/** The glasses move the bar by themselves, so this sends it only after a new track, a pause or a jump. */
+function showBar(at: number): void {
+  if (!now?.duration) {
+    bar = null
+    if (store.bars.get().length) store.bars.set([])
+    return
+  }
+  const {duration, playing} = now
+  const shown = bar ? Math.min(duration, bar.at + (bar.playing ? Date.now() - bar.since : 0)) : 0
+  if (bar && bar.duration === duration && bar.playing === playing && Math.abs(shown - at) < BAR_DRIFT_MS) return
+  bar = {duration, at, since: Date.now(), playing}
+  store.bars.set([{id: String(++barId), from: at / duration, ms: playing ? Math.round(duration - at) : 0}])
 }
 
 function hush(): void {
@@ -303,6 +326,12 @@ export async function start(): Promise<void> {
   await spotify.load()
   show()
   setInterval(tick, 1000)
-  appContext.onSceneVisibilityChanged(({visible}) => { if (visible) plan(0) })
+  appContext.onSceneVisibilityChanged(({visible}) => {
+    if (!visible) return
+    // Animations stand still while the screen is hidden, so the bar has fallen behind.
+    bar = null
+    show()
+    plan(0)
+  })
   plan(0)
 }
